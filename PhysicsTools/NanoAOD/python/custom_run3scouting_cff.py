@@ -65,6 +65,24 @@ scoutingFatPFJetReclusterMatchGenExtensionTask = cms.Task(
     scoutingFatPFJetReclusterMatchGenExtensionTable
 )
 
+scoutingFatPFJet15ReclusterTask = cms.Task(
+    scoutingPFCandidate, # translate to reco::PFCandidate, used as input
+    scoutingFatPFJet15Recluster, # jet clustering
+    scoutingFatPFJet15ReclusterParticleNetJetTagInfos, scoutingFatPFJet15ReclusterParticleNetJetTags, # jet tagging with the AK8 ParticleNet model
+    scoutingFatPFJet15ReclusterGlobalParticleTransformerJetTagInfos, scoutingFatPFJet15ReclusterGlobalParticleTransformerJetTags, # jet tagging with the HLT AK15 Global Particle Transformer
+    scoutingFatPFJet15ReclusterSoftDrop, scoutingFatPFJet15ReclusterSoftDropMass, # softdrop mass
+    scoutingFatPFJet15ReclusterParticleNetMassRegressionJetTags, # regressed mass with the AK8 ParticleNet model
+    scoutingFatPFJet15ReclusterEcfNbeta1, scoutingFatPFJet15ReclusterNjettiness, # substructure variables
+    scoutingFatPFJet15ReclusterTable
+)
+
+scoutingFatPFJet15ReclusterMatchGenExtensionTask = cms.Task(
+    scoutingPackedGenParticlesForJetsNoNu, scoutingAK15GenJetsNoNu, scoutingAK15GenJetsNoNuSoftDrop, # AK15 gen jets and subjets
+    scoutingGenJetAK15Table, scoutingGenSubJetAK15Table,
+    scoutingFatPFJet15ReclusterMatchGen, # gen jet matching
+    scoutingFatPFJet15ReclusterMatchGenExtensionTable
+)
+
 ############################
 # Trigger Bits and Objects #
 ############################
@@ -107,6 +125,7 @@ def prepareScoutingNanoTaskCommon():
     # Scouting derived objects
     scoutingNanoTaskCommon.add(scoutingPFJetReclusterTask)
     scoutingNanoTaskCommon.add(scoutingFatPFJetReclusterTask)
+    scoutingNanoTaskCommon.add(scoutingFatPFJet15ReclusterTask)
 
     return scoutingNanoTaskCommon
 
@@ -121,6 +140,7 @@ def prepareScoutingNanoTaskMC():
     scoutingNanoTaskMC = cms.Task()
     scoutingNanoTaskMC.add(scoutingPFJetReclusterMatchGenExtensionTask)
     scoutingNanoTaskMC.add(scoutingFatPFJetReclusterMatchGenExtensionTask)
+    scoutingNanoTaskMC.add(scoutingFatPFJet15ReclusterMatchGenExtensionTask)
 
     scoutingNanoTaskMC.add(puTable)
     return scoutingNanoTaskMC
@@ -210,6 +230,24 @@ def customiseScoutingNanoFromMini(process):
     process.l1JetScoutingTable.src = cms.InputTag("caloStage2Digis", "Jet")
     process.l1EtSumScoutingTable.src = cms.InputTag("caloStage2Digis", "EtSum")
 
+    return process
+
+# additional customisation for MC: add the generator-level tables of the standard NanoAOD
+# (GenPart, GenJet, GenJetAK8, SubGenJetAK8, gen weights, LHE/PS weights, GenDressedLepton, GenMET, ...)
+# e.g. --step NANO:@ScoutFromMini --customise PhysicsTools/NanoAOD/custom_run3scouting_cff.addScoutingGenTablesMC
+def addScoutingGenTablesMC(process):
+    # module definitions only; modules run only if they are in a scheduled Task
+    process.load("PhysicsTools.NanoAOD.nano_cff")
+    process.scoutingGenTablesTaskMC = cms.Task(
+        process.nanoMetadata,
+        process.genParticleTask, process.genParticleTablesTask, process.genVertexTablesTask,
+        process.genWeightsTableTask, process.globalTablesMCTask,
+        process.particleLevelTask, process.particleLevelTablesTask,
+        process.ttbarCatMCProducersTask, process.ttbarCategoryTableTask, process.metMCTable,
+        process.patJetPartonsNano, process.genJetTable, process.genJetFlavourAssociation, process.genJetFlavourTable,
+        process.genJetAK8Table, process.genJetAK8FlavourAssociation, process.genJetAK8FlavourTable, process.genSubJetAK8Table,
+    )
+    process.scoutingNanoSequence.associate(process.scoutingGenTablesTaskMC)
     return process
 
 # skip events without scouting object products
